@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GuitarLab">
+<meta name="theme-color" content="#0c0a08">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>GuitarLab</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0a08;
+    --surface: #141210;
+    --card: #1a1714;
+    --card2: #201d19;
+    --border: #2a2520;
+    --amber: #f5a623;
+    --amber-dim: #b87800;
+    --amber-glow: rgba(245,166,35,0.12);
+    --red: #e84040;
+    --green: #3dba74;
+    --text: #f0e8d8;
+    --text-muted: #7a6e5c;
+    --text-dim: #504840;
+    --nav-h: 68px;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+  }
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    height: 100dvh; display: flex; flex-direction: column;
+    overscroll-behavior: none; overflow: hidden;
+    padding-top: var(--sat);
+  }
+
+  /* INSTALL BANNER */
+  #install-banner {
+    display: none;
+    background: var(--amber); color: #0c0a08;
+    padding: 10px 16px; text-align: center;
+    font-size: 0.82rem; font-weight: 700;
+    cursor: pointer; flex-shrink: 0;
+    letter-spacing: 0.04em;
+  }
+  #install-banner.show { display: flex; align-items:center; justify-content:center; gap:8px; }
+
+  /* STATUSBAR */
+  .statusbar {
+    background: var(--bg); padding: 10px 16px 8px;
+    display: flex; justify-content:space-between; align-items:center;
+    flex-shrink: 0; border-bottom: 1px solid var(--border);
+  }
+  .logo { font-family:'Bebas Neue',sans-serif; font-size:1.6rem; letter-spacing:2px; color:var(--amber); }
+  .streak { background:var(--amber-glow); border:1px solid var(--amber-dim); padding:3px 10px; border-radius:20px; font-size:0.72rem; font-weight:600; color:var(--amber); }
+
+  /* PAGES */
+  .pages { flex:1; overflow:hidden; position:relative; }
+  .page {
+    position:absolute; inset:0;
+    overflow-y:auto; overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom: calc(var(--nav-h) + var(--sab) + 16px);
+    display:none;
+  }
+  .page.active { display:block; animation: fadeUp 0.22s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position:fixed; bottom:0; left:0; right:0;
+    height: calc(var(--nav-h) + var(--sab));
+    background:rgba(12,10,8,0.97);
+    backdrop-filter:blur(20px);
+    border-top:1px solid var(--border);
+    display:flex; align-items:flex-start; padding-top:6px;
+    z-index:100;
+  }
+  .nav-item {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:6px 4px; cursor:pointer; user-select:none;
+  }
+  .nav-icon { font-size:1.15rem; transition:transform 0.2s; }
+  .nav-label { font-size:0.6rem; font-weight:600; letter-spacing:0.04em; text-transform:uppercase; color:var(--text-dim); transition:color 0.15s; }
+  .nav-dot { width:4px; height:4px; border-radius:50%; background:var(--amber); opacity:0; transition:opacity 0.15s; margin-top:-1px; }
+  .nav-item.active .nav-label { color:var(--amber); }
+  .nav-item.active .nav-icon { transform:translateY(-2px); }
+  .nav-item.active .nav-dot { opacity:1; }
+
+  /* COMMON */
+  .page-header { padding:18px 16px 12px; position:sticky; top:0; z-index:10; background:linear-gradient(to bottom,var(--bg) 82%,transparent); }
+  .page-title { font-family:'Bebas Neue',sans-serif; font-size:2.1rem; letter-spacing:3px; color:var(--amber); line-height:1; }
+  .page-sub { font-size:0.78rem; color:var(--text-muted); margin-top:2px; }
+  .sec-label { font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); padding:0 16px; margin-bottom:8px; margin-top:16px; }
+  .chip { display:inline-block; padding:2px 9px; border-radius:20px; font-size:0.66rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; }
+  .chip-g { background:rgba(61,186,116,0.12); color:var(--green); }
+  .chip-a { background:var(--amber-glow); color:var(--amber); }
+  .chip-r { background:rgba(232,64,64,0.1); color:var(--red); }
+
+  /* ===== HOME ===== */
+  .hero-card {
+    margin:0 16px 14px; background:linear-gradient(135deg,#1a1410,#0e0b08);
+    border:1px solid var(--border); padding:20px; position:relative; overflow:hidden;
+  }
+  .hero-card::after { content:'🎸'; position:absolute; right:-4px; bottom:-8px; font-size:5rem; opacity:0.07; }
+  .hero-label { font-size:0.65rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:5px; }
+  .hero-title { font-family:'Bebas Neue',sans-serif; font-size:2.5rem; line-height:0.95; letter-spacing:2px; color:var(--text); margin-bottom:12px; }
+  .hero-title span { color:var(--amber); }
+  .hero-btn { background:var(--amber); color:#0c0a08; border:none; padding:10px 22px; font-family:'Outfit',sans-serif; font-weight:700; font-size:0.82rem; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; border-radius:4px; transition:all 0.15s; }
+  .hero-btn:active { transform:scale(0.96); }
+
+  .stats-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:0 16px 14px; }
+  .stat-card { background:var(--card); border:1px solid var(--border); padding:12px 8px; text-align:center; }
+  .stat-val { font-family:'Bebas Neue',sans-serif; font-size:2rem; color:var(--amber); letter-spacing:1px; line-height:1; }
+  .stat-lbl { font-size:0.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
+  .stat-b { height:2px; background:var(--border); margin-top:7px; }
+  .stat-bf { height:2px; background:var(--amber); transition:width 1s ease; }
+
+  .quick-row { display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; padding:0 16px 2px; }
+  .quick-row::-webkit-scrollbar { display:none; }
+  .qchip { flex-shrink:0; background:var(--card); border:1px solid var(--border); padding:9px 14px; font-size:0.8rem; font-weight:600; color:var(--text-muted); cursor:pointer; white-space:nowrap; border-radius:4px; transition:all 0.15s; }
+  .qchip:active { background:var(--amber-glow); border-color:var(--amber); color:var(--amber); }
+
+  .tip-card { margin:14px 16px 0; background:var(--card); border:1px solid var(--border); border-left:3px solid var(--amber); padding:13px 15px; }
+  .tip-head { font-size:0.68rem; color:var(--amber); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:5px; font-weight:700; }
+  .tip-card p { font-size:0.85rem; color:var(--text-muted); line-height:1.65; }
+
+  /* ===== CHORDS ===== */
+  .chord-tabs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:0 16px 4px; margin-bottom:12px; }
+  .chord-tabs::-webkit-scrollbar { display:none; }
+  .ctab { flex-shrink:0; padding:7px 13px; background:var(--card); border:1px solid var(--border); font-family:'Bebas Neue',sans-serif; font-size:1.1rem; color:var(--text-muted); cursor:pointer; border-radius:4px; transition:all 0.15s; min-width:52px; text-align:center; }
+  .ctab .cdiff { font-family:'Outfit',sans-serif; font-size:0.52rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; display:block; margin-top:1px; }
+  .ctab.active { background:var(--amber-glow); border-color:var(--amber); color:var(--amber); }
+  .ctab:active { opacity:0.7; }
+
+  .chord-panel { margin:0 16px; background:var(--card); border:1px solid var(--border); padding:15px; border-radius:4px; }
+  .chord-big { font-family:'Bebas Neue',sans-serif; font-size:3.2rem; color:var(--amber); letter-spacing:2px; line-height:1; }
+  .chord-desc { font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin-top:6px; }
+  .chord-diag { display:flex; justify-content:center; margin:12px 0 10px; }
+  .fingers-title { font-size:0.66rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:6px; font-weight:700; }
+  .fpill { display:inline-block; background:var(--border); padding:4px 8px; font-family:'DM Mono',monospace; font-size:0.72rem; color:var(--text); border-radius:3px; margin:2px 2px 0 0; }
+  .chord-tip-box { margin-top:11px; padding:9px 11px; background:var(--amber-glow); border-left:2px solid var(--amber); font-size:0.8rem; color:var(--text-muted); line-height:1.55; border-radius:0 4px 4px 0; }
+
+  /* ===== SCALES ===== */
+  .scale-selects { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 16px 12px; }
+  .sel { background:var(--card); border:1px solid var(--border); color:var(--text); padding:10px 12px; font-family:'Outfit',sans-serif; font-size:0.85rem; outline:none; appearance:none; border-radius:4px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237a6e5c'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:calc(100% - 10px) center; padding-right:28px; cursor:pointer; }
+  .fb-wrap { margin:0 16px 12px; overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border); scrollbar-width:none; border-radius:4px; }
+  .fb-wrap::-webkit-scrollbar { display:none; }
+  .notes-row { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:0 16px 4px; }
+  .notes-row::-webkit-scrollbar { display:none; }
+  .npill { flex-shrink:0; background:var(--card); border:1px solid var(--border); padding:9px 12px; text-align:center; border-radius:4px; min-width:50px; }
+  .npill.root { border-color:var(--amber); background:var(--amber-glow); }
+  .npill-n { font-family:'Bebas Neue',sans-serif; font-size:1.35rem; color:var(--text); line-height:1; }
+  .npill.root .npill-n { color:var(--amber); }
+  .npill-d { font-size:0.58rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
+  .scale-info { margin:10px 16px 0; background:var(--card); border:1px solid var(--border); padding:12px 15px; font-size:0.82rem; color:var(--text-muted); line-height:1.65; border-radius:4px; }
+
+  /* ===== LESSONS ===== */
+  .lcard { margin:0 16px 9px; background:var(--card); border:1px solid var(--border); padding:15px; cursor:pointer; position:relative; overflow:hidden; border-radius:4px; }
+  .lcard:active { border-color:var(--amber); background:var(--card2); }
+  .lcard-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:7px; }
+  .ltitle { font-size:0.95rem; font-weight:600; line-height:1.3; flex:1; margin-right:10px; }
+  .ldone-ico { width:22px; height:22px; border-radius:50%; background:rgba(61,186,116,0.15); display:flex; align-items:center; justify-content:center; font-size:0.78rem; flex-shrink:0; }
+  .lexcerpt { font-size:0.78rem; color:var(--text-muted); line-height:1.55; margin-top:7px; }
+  .lmeta { display:flex; gap:12px; margin-top:9px; font-size:0.7rem; color:var(--text-muted); }
+  .lprogline { position:absolute; bottom:0; left:0; height:2px; background:var(--amber); transition:width 0.5s; }
+
+  /* LESSON DETAIL */
+  .detail-page { position:absolute; inset:0; background:var(--bg); transform:translateX(100%); transition:transform 0.28s cubic-bezier(0.4,0,0.2,1); z-index:50; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:calc(var(--nav-h)+var(--sab)+16px); }
+  .detail-page.open { transform:translateX(0); }
+  .detail-hdr { position:sticky; top:0; z-index:5; background:rgba(12,10,8,0.97); backdrop-filter:blur(12px); padding:13px 16px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); }
+  .back-btn { width:36px; height:36px; background:var(--card); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:1rem; cursor:pointer; border-radius:4px; flex-shrink:0; }
+  .back-btn:active { background:var(--amber-glow); border-color:var(--amber); }
+  .detail-hdr-title { font-size:0.88rem; font-weight:600; line-height:1.3; flex:1; }
+  .detail-body { padding:16px; }
+  .step-card { background:var(--card); border:1px solid var(--border); border-left:3px solid var(--amber); padding:15px; margin-bottom:9px; border-radius:0 4px 4px 0; }
+  .step-badge { display:inline-block; background:var(--amber); color:#0c0a08; font-family:'Bebas Neue',sans-serif; font-size:0.68rem; letter-spacing:1px; padding:2px 7px; margin-bottom:7px; }
+  .step-title { font-size:0.9rem; font-weight:600; margin-bottom:5px; }
+  .step-text { font-size:0.82rem; color:var(--text-muted); line-height:1.7; }
+  .tab-box { background:#080604; border:1px solid var(--border); border-left:3px solid var(--amber-dim); font-family:'DM Mono',monospace; font-size:0.7rem; padding:13px; margin:11px 0; color:var(--text); line-height:1.9; overflow-x:auto; white-space:pre; -webkit-overflow-scrolling:touch; border-radius:0 4px 4px 0; }
+  .done-btn { width:100%; padding:14px; background:var(--amber); color:#0c0a08; border:none; font-family:'Outfit',sans-serif; font-weight:700; font-size:0.88rem; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; border-radius:4px; margin-top:14px; transition:all 0.15s; }
+  .done-btn:active { transform:scale(0.97); }
+  .done-btn.done { background:var(--green); color:white; }
+
+  /* ===== TUNER ===== */
+  .tuner-body { padding:0 16px 16px; }
+  .str-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:14px; }
+  .str-btn { background:var(--card); border:1px solid var(--border); padding:13px 8px; text-align:center; cursor:pointer; border-radius:4px; transition:all 0.15s; }
+  .str-btn:active, .str-btn.active { background:var(--amber-glow); border-color:var(--amber); }
+  .str-note { font-family:'Bebas Neue',sans-serif; font-size:1.7rem; color:var(--amber); line-height:1; }
+  .str-lbl { font-size:0.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
+  .str-hz { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--text-dim); margin-top:2px; }
+
+  .tuner-card { background:var(--card); border:1px solid var(--border); padding:22px 18px; text-align:center; margin-bottom:11px; border-radius:4px; }
+  .t-note { font-family:'Bebas Neue',sans-serif; font-size:4.8rem; line-height:1; letter-spacing:4px; transition:color 0.3s; color:var(--amber); }
+  .t-hz { font-family:'DM Mono',monospace; font-size:0.88rem; color:var(--text-muted); margin-top:4px; }
+  .cents-bar { margin:16px 8px 6px; position:relative; height:6px; background:var(--border); border-radius:3px; }
+  .cents-fill { position:absolute; top:0; height:6px; border-radius:3px; transition:left 0.1s,width 0.1s,background 0.2s; background:var(--green); }
+  .cents-mid { position:absolute; top:-5px; left:50%; width:2px; height:16px; background:var(--text-muted); transform:translateX(-50%); border-radius:1px; }
+  .cents-lbls { display:flex; justify-content:space-between; font-size:0.6rem; color:var(--text-dim); margin-top:5px; }
+  .t-status { font-size:0.8rem; color:var(--text-muted); margin-top:12px; min-height:18px; }
+
+  .listen-btn { width:100%; padding:15px; background:var(--amber); color:#0c0a08; border:none; font-family:'Outfit',sans-serif; font-weight:700; font-size:0.88rem; letter-spacing:0.08em; text-transform:uppercase; cursor:pointer; border-radius:4px; margin-bottom:11px; transition:all 0.15s; }
+  .listen-btn:active { transform:scale(0.97); }
+  .listen-btn.on { background:var(--red); color:white; animation:blink 1.2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.75} }
+  .tuner-ref { background:var(--card); border:1px solid var(--border); padding:13px 15px; font-size:0.78rem; color:var(--text-muted); line-height:1.9; border-radius:4px; }
+  .tuner-ref strong { color:var(--text); display:block; margin-bottom:5px; font-size:0.83rem; }
+
+  /* OFFLINE TOAST */
+  #offline-toast { position:fixed; bottom:calc(var(--nav-h) + var(--sab) + 12px); left:50%; transform:translateX(-50%) translateY(20px); background:#1a1714; border:1px solid var(--amber); color:var(--amber); padding:8px 18px; border-radius:20px; font-size:0.78rem; font-weight:600; opacity:0; transition:all 0.3s; pointer-events:none; z-index:200; white-space:nowrap; }
+  #offline-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <span>📲</span> Installe GuitarLab sur ton téléphone ! <span>›</span>
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="logo">Guitar<span style="color:var(--text-muted);font-size:0.9rem;">Lab</span></div>
+  <div class="streak" id="streak">🔥 0 leçon</div>
+</div>
+
+<!-- PAGES -->
+<div class="pages">
+
+  <!-- HOME -->
+  <div class="page active" id="page-home">
+    <div class="page-header">
+      <div class="page-title">Accueil</div>
+      <div class="page-sub">Bon retour, guitariste 🎸</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-label">Ta progression</div>
+      <div class="hero-title">Deviens un<br><span>Guitariste</span></div>
+      <button class="hero-btn" onclick="goTo('lessons')">Commencer ›</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-val" id="st-c">0</div>
+        <div class="stat-lbl">Accords</div>
+        <div class="stat-b"><div class="stat-bf" id="sb-c" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="st-l">0</div>
+        <div class="stat-lbl">Leçons</div>
+        <div class="stat-b"><div class="stat-bf" id="sb-l" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="st-v">—</div>
+        <div class="stat-lbl">Niveau</div>
+        <div class="stat-b"><div class="stat-bf" id="sb-v" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="sec-label">Accords rapides</div>
+    <div class="quick-row" id="qrow"></div>
+    <div class="sec-label">Conseil du jour</div>
+    <div class="tip-card">
+      <div class="tip-head">💡 Astuce</div>
+      <p id="daily-tip"></p>
+    </div>
+  </div>
+
+  <!-- CHORDS -->
+  <div class="page" id="page-chords">
+    <div class="page-header">
+      <div class="page-title">Accords</div>
+      <div class="page-sub">Touche un accord pour voir le diagramme</div>
+    </div>
+    <div class="chord-tabs" id="chord-tabs"></div>
+    <div class="chord-panel" id="chord-panel">
+      <div style="color:var(--text-muted);font-size:0.85rem;">Sélectionne un accord ci-dessus.</div>
+    </div>
+  </div>
+
+  <!-- SCALES -->
+  <div class="page" id="page-scales">
+    <div class="page-header">
+      <div class="page-title">Gammes</div>
+      <div class="page-sub">Visualise les gammes sur le manche</div>
+    </div>
+    <div class="scale-selects">
+      <select class="sel" id="scale-root" onchange="drawScale()">
+        <option value="0">Do (C)</option><option value="2">Ré (D)</option>
+        <option value="4">Mi (E)</option><option value="5">Fa (F)</option>
+        <option value="7">Sol (G)</option><option value="9">La (A)</option>
+        <option value="11">Si (B)</option>
+      </select>
+      <select class="sel" id="scale-type" onchange="drawScale()">
+        <option value="major">Majeure</option>
+        <option value="minor">Mineure nat.</option>
+        <option value="pentatonic_minor">Penta. min.</option>
+        <option value="pentatonic_major">Penta. maj.</option>
+        <option value="blues">Blues</option>
+      </select>
+    </div>
+    <div class="fb-wrap"><canvas id="fretboard" width="680" height="155"></canvas></div>
+    <div class="sec-label" style="margin-top:8px;">Notes</div>
+    <div class="notes-row" id="scale-notes"></div>
+    <div class="scale-info" id="scale-info"></div>
+  </div>
+
+  <!-- LESSONS -->
+  <div class="page" id="page-lessons">
+    <div class="page-header">
+      <div class="page-title">Leçons</div>
+      <div class="page-sub">Du débutant à l'avancé</div>
+    </div>
+    <div id="lesson-list"></div>
+    <div class="detail-page" id="lesson-detail">
+      <div class="detail-hdr">
+        <div class="back-btn" onclick="closeDetail()">←</div>
+        <div class="detail-hdr-title" id="detail-title"></div>
+      </div>
+      <div class="detail-body" id="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- TUNER -->
+  <div class="page" id="page-tuner">
+    <div class="page-header">
+      <div class="page-title">Accordeur</div>
+      <div class="page-sub">Accordeur chromatique par micro</div>
+    </div>
+    <div class="tuner-body">
+      <div class="sec-label" style="padding:0;margin-bottom:9px;">Corde cible</div>
+      <div class="str-grid" id="str-grid"></div>
+      <div class="tuner-card">
+        <div class="t-note" id="t-note">—</div>
+        <div class="t-hz" id="t-hz">— Hz</div>
+        <div class="cents-bar">
+          <div class="cents-mid"></div>
+          <div class="cents-fill" id="t-fill" style="left:49%;width:2%;"></div>
+        </div>
+        <div class="cents-lbls"><span>♭ Bas</span><span>Accordé</span><span>Haut ♯</span></div>
+        <div class="t-status" id="t-status">Appuie sur Écouter puis joue une corde</div>
+      </div>
+      <button class="listen-btn" id="listen-btn" onclick="toggleTuner()">🎤 Écouter</button>
+      <div class="tuner-ref">
+        <strong>Accordage standard</strong>
+        6 Mi grave (E2) — 82 Hz &nbsp;|&nbsp; 5 La (A2) — 110 Hz<br>
+        4 Ré (D3) — 147 Hz &nbsp;|&nbsp; 3 Sol (G3) — 196 Hz<br>
+        2 Si (B3) — 247 Hz &nbsp;|&nbsp; 1 Mi aigu (E4) — 330 Hz
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item active" id="nav-home" onclick="goTo('home')">
+    <div class="nav-icon">🏠</div><div class="nav-label">Accueil</div><div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" id="nav-chords" onclick="goTo('chords')">
+    <div class="nav-icon">🤝</div><div class="nav-label">Accords</div><div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" id="nav-scales" onclick="goTo('scales')">
+    <div class="nav-icon">🎼</div><div class="nav-label">Gammes</div><div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" id="nav-lessons" onclick="goTo('lessons')">
+    <div class="nav-icon">📚</div><div class="nav-label">Leçons</div><div class="nav-dot"></div>
+  </div>
+  <div class="nav-item" id="nav-tuner" onclick="goTo('tuner')">
+    <div class="nav-icon">🎵</div><div class="nav-label">Accordeur</div><div class="nav-dot"></div>
+  </div>
+</div>
+
+<div id="offline-toast">📶 Mode hors ligne activé</div>
+
+<script>
+// ===== DATA =====
+const CHORDS={
+  "Am":{diff:"Débutant",desc:"La mineur — mélancolique, idéal pour commencer.",fingers:["Corde 2 — Frette 1 — Index","Corde 3 — Frette 2 — Majeur","Corde 4 — Frette 2 — Annulaire"],frets:[null,0,2,2,1,0],tip:"Doigts bien arqués pour ne pas étouffer les cordes voisines."},
+  "Em":{diff:"Débutant",desc:"Mi mineur — deux doigts suffisent. Parfait pour débuter.",fingers:["Corde 5 — Frette 2 — Majeur","Corde 4 — Frette 2 — Annulaire"],frets:[0,2,2,0,0,0],tip:"Jouez les 6 cordes. Son plein et puissant !"},
+  "E":{diff:"Débutant",desc:"Mi majeur — puissant et lumineux, très utilisé en rock.",fingers:["Corde 5 — Frette 2 — Majeur","Corde 4 — Frette 2 — Annulaire","Corde 3 — Frette 1 — Index"],frets:[0,2,2,1,0,0],tip:"Jouez les 6 cordes. Parfait en accord plaqué ou arpège."},
+  "C":{diff:"Débutant",desc:"Do majeur — incontournable, un peu de pratique nécessaire.",fingers:["Corde 2 — Frette 1 — Index","Corde 4 — Frette 2 — Majeur","Corde 5 — Frette 3 — Annulaire"],frets:[null,3,2,0,1,0],tip:"La 6ème corde est muette (X). Ne la grattez pas !"},
+  "G":{diff:"Débutant",desc:"Sol majeur — son brillant, fondamental en folk et pop.",fingers:["Corde 6 — Frette 3 — Majeur","Corde 5 — Frette 2 — Index","Corde 1 — Frette 3 — Annulaire"],frets:[3,2,0,0,0,3],tip:"Gardez vos doigts 2 et 3 proches des frettes pour un son clair."},
+  "D":{diff:"Débutant",desc:"Ré majeur — lumineux, seulement 4 cordes à jouer.",fingers:["Corde 3 — Frette 2 — Index","Corde 1 — Frette 2 — Majeur","Corde 2 — Frette 3 — Annulaire"],frets:[null,null,0,2,3,2],tip:"Ne grattez que les 4 cordes les plus aiguës."},
+  "A":{diff:"Débutant",desc:"La majeur — trois doigts serrés sur la 2ème frette.",fingers:["Corde 4 — Frette 2 — Index","Corde 3 — Frette 2 — Majeur","Corde 2 — Frette 2 — Annulaire"],frets:[null,0,2,2,2,0],tip:"Les 3 doigts tiennent ensemble la 2ème frette."},
+  "Dm":{diff:"Débutant",desc:"Ré mineur — mélancolique et beau, 4 cordes.",fingers:["Corde 3 — Frette 2 — Majeur","Corde 2 — Frette 3 — Annulaire","Corde 1 — Frette 1 — Index"],frets:[null,null,0,2,3,1],tip:"Très utilisé en musique classique et folk."},
+  "F":{diff:"Intermédiaire",desc:"Fa majeur en barré — le grand défi du débutant !",fingers:["Barré frette 1 — Index","Corde 3 — Frette 2 — Majeur","Corde 5 — Frette 3 — Annulaire","Corde 4 — Frette 3 — Auriculaire"],frets:[1,3,3,2,1,1],tip:"L'index barre toutes les cordes. Entraînez-vous chaque jour !"},
+  "Bm":{diff:"Intermédiaire",desc:"Si mineur en barré à la 2ème frette.",fingers:["Barré frette 2 — Index","Corde 4 — Frette 4 — Annulaire","Corde 3 — Frette 4 — Auriculaire","Corde 2 — Frette 3 — Majeur"],frets:[null,2,4,4,3,2],tip:"Ne grattez que les 5 cordes les plus aiguës."},
+  "G7":{diff:"Intermédiaire",desc:"Sol 7 — accord de dominante, très jazz et blues.",fingers:["Corde 6 — Frette 3 — Majeur","Corde 5 — Frette 2 — Index","Corde 1 — Frette 1 — Auriculaire"],frets:[3,2,0,0,0,1],tip:"Semblable au G mais avec l'auriculaire sur la 1ère corde."},
+  "Am7":{diff:"Intermédiaire",desc:"La mineur 7 — élégant, très utilisé en jazz et soul.",fingers:["Corde 2 — Frette 1 — Index","Corde 4 — Frette 2 — Majeur"],frets:[null,0,2,0,1,0],tip:"Version simplifiée du Am. Son très ouvert et aéré."},
+};
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_FR={'C':'Do','C#':'Do#','D':'Ré','D#':'Ré#','E':'Mi','F':'Fa','F#':'Fa#','G':'Sol','G#':'Sol#','A':'La','A#':'La#','B':'Si'};
+const SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],pentatonic_minor:[0,3,5,7,10],pentatonic_major:[0,2,4,7,9],blues:[0,3,5,6,7,10]};
+const SCALE_INFO={major:"Joyeuse et lumineuse — base de la majorité de la musique occidentale.",minor:"Mélancolique et expressive — très utilisée en rock et musique classique.",pentatonic_minor:"5 notes clés : la gamme reine du blues, du rock et du metal pour improviser.",pentatonic_major:"Version majeure de la pentatonique — son country et folk par excellence.",blues:"Pentatonique min. + blue note (♭5) — le son caractéristique du blues."};
+const DEGREES=['I','II','III','IV','V','VI','VII'];
+const OPEN=[4,11,7,2,9,4];
+const STRINGS=[{n:'E',l:'1ère corde',f:329.63},{n:'B',l:'2ème corde',f:246.94},{n:'G',l:'3ème corde',f:196.00},{n:'D',l:'4ème corde',f:146.83},{n:'A',l:'5ème corde',f:110.00},{n:'E',l:'6ème corde',f:82.41}];
+const LESSONS=[
+  {id:1,lv:"Débutant",t:"Posture et placement des mains",dur:"15 min",steps:[{t:"La posture assise",tx:"Asseyez-vous droit avec la caisse sur la cuisse droite. Le manche monte légèrement. Épaules détendues, jamais crispées."},{t:"La main droite",tx:"Elle gratte les cordes. Poignet souple, frôlez les cordes vers le bas avec le médiator. Ne bloquez pas le poignet."},{t:"La main gauche",tx:"Pressez les cordes juste derrière les frettes, pas dessus. Doigts bien arqués pour ne pas étouffer les voisines."}],tab:null},
+  {id:2,lv:"Débutant",t:"Premiers accords : Am, Em, E",dur:"20 min",steps:[{t:"Am — La mineur",tx:"Index corde 2 frette 1. Majeur corde 3 frette 2. Annulaire corde 4 frette 2. Grattez cordes 1 à 5."},{t:"Em — Mi mineur",tx:"Majeur corde 5 frette 2. Annulaire corde 4 frette 2. Jouez les 6 cordes — simple et efficace !"},{t:"Alterner Am et Em",tx:"4 temps sur Am, puis 4 temps sur Em. Répétez lentement. La régularité prime sur la vitesse."}],tab:"e|---0---0---|\nB|---1---0---|\nG|---2---0---|\nD|---2---2---|\nA|---0---2---|\nE|---x---0---|"},
+  {id:3,lv:"Débutant",t:"Accords C, G, D — La trinité pop",dur:"25 min",steps:[{t:"Sol majeur (G)",tx:"Majeur corde 5 frette 2. Annulaire corde 6 frette 3. Auriculaire corde 1 frette 3. Toutes les 6 cordes."},{t:"Do majeur (C)",tx:"Index corde 2 frette 1. Majeur corde 4 frette 2. Annulaire corde 5 frette 3. Évitez la 6ème corde."},{t:"Progression G–C–D",tx:"Sol → Do → Ré : des centaines de chansons ! Commencez très lentement."}],tab:"-- G - C - D --\ne|-3---0---2-|\nB|-0---1---3-|\nG|-0---0---2-|\nD|-0---2---0-|\nA|-2---3---x-|\nE|-3---x---x-|"},
+  {id:4,lv:"Débutant",t:"Rythme et strumming",dur:"20 min",steps:[{t:"Le strumming",tx:"Grattez plusieurs cordes en un mouvement fluide du poignet. Commencez par des mouvements vers le bas uniquement."},{t:"Pattern down-down-up",tx:"Bas → Bas → Haut. Comptez 1-2-& à voix haute. Le '&' = montée. Pratiquez sur Am."},{t:"Utiliser un métronome",tx:"Téléchargez une app métronome. Commencez à 60 BPM. La régularité est la clé."}],tab:null},
+  {id:5,lv:"Débutant",t:"Arpèges de base",dur:"15 min",steps:[{t:"Qu'est-ce qu'un arpège ?",tx:"Jouer les notes d'un accord une par une. Son plus doux et mélodique — parfait pour les ballades."},{t:"Pattern de base sur Am",tx:"Pouce corde 5, index corde 3, majeur corde 2, annulaire corde 1. Montée régulière, puis descente."},{t:"Ajoutez du rythme",tx:"Jouez avec un tempo régulier. Vitesse lente au début — précision avant tout."}],tab:"e|---0-------0---|\nB|-----1---1-----|\nG|-------2-------|\nD|---2-----------|\nA|-0-------------|\nE|---------------|"},
+  {id:6,lv:"Intermédiaire",t:"L'accord de barré — Fa (F)",dur:"30 min",steps:[{t:"Pourquoi c'est difficile",tx:"L'index presse les 6 cordes simultanément à la 1ère frette. Force et précision qui viennent avec la pratique quotidienne."},{t:"Exercice préparatoire",tx:"Index à plat sur la 1ère frette. Grattez corde par corde. Identifiez celles qui ne sonnent pas."},{t:"Ajoutez les autres doigts",tx:"Barré stable, puis majeur corde 3 frette 2, annulaire et auriculaire cordes 4-5 frette 3."}],tab:"-- Accord F --\ne|-1-|\nB|-1-|\nG|-2-|\nD|-3-|\nA|-3-|\nE|-1-|"},
+  {id:7,lv:"Intermédiaire",t:"Gamme pentatonique mineure",dur:"30 min",steps:[{t:"La gamme reine du rock",tx:"5 notes qui sonnent toujours bien. Base de presque tous les solos de rock, blues et metal."},{t:"Position 1 en La mineur",tx:"Cordes 6-5 : frettes 5-8. Cordes 4-3 : frettes 5-7. Cordes 2-1 : frettes 5-8."},{t:"Première improvisation",tx:"Jouez aléatoirement dans ce motif. Ajoutez des bends et vibrato — vous improvisez !"}],tab:"-- Am Pentatonique --\ne|-5---8-|\nB|-5---8-|\nG|-5---7-|\nD|-5---7-|\nA|-5---7-|\nE|-5---8-|"},
+  {id:8,lv:"Intermédiaire",t:"Power chords — le son rock",dur:"20 min",steps:[{t:"Qu'est-ce qu'un power chord ?",tx:"Deux notes (fondamentale + quinte) qui sonnent parfaitement avec la distorsion. La base du rock."},{t:"Doigté",tx:"Index corde 6 frette 5 (= La). Annulaire corde 5 frette 7. Grattez uniquement ces deux cordes."},{t:"Progression rock",tx:"A5 → D5 → E5. Des centaines de riffs classiques utilisent ce schéma !"}],tab:"-- A5 - D5 - E5 --\ne|----------|\nB|----------|\nG|----------|\nD|-----7--9-|\nA|-7---7--9-|\nE|-5---5--7-|"},
+  {id:9,lv:"Intermédiaire",t:"Fingerpicking",dur:"25 min",steps:[{t:"La technique des doigts",tx:"Pouce = cordes 4-5-6. Index = corde 3. Majeur = corde 2. Annulaire = corde 1."},{t:"Travis Picking",tx:"Pouce alterne entre cordes graves, pendant que les doigts jouent la mélodie sur les aiguës."},{t:"Application sur C majeur",tx:"Pouce corde 5, index corde 3, pouce corde 4, majeur corde 2, annulaire corde 1."}],tab:"-- Fingerpicking C --\ne|---0-------0---|\nB|-----1---1-----|\nG|-------0-------|\nD|---2-----------|\nA|-3-------------|\nE|---------------|"},
+  {id:10,lv:"Avancé",t:"Les modes de la gamme majeure",dur:"45 min",steps:[{t:"Qu'est-ce qu'un mode ?",tx:"7 modes construits à partir de la gamme majeure en changeant la note de départ. Chaque mode a une couleur sonore unique."},{t:"Mode Dorien",tx:"2ème mode — mélancolique avec une 6ème majeure. Très utilisé en jazz-funk (Miles Davis : 'So What')."},{t:"Mode Phrygien",tx:"3ème mode — 2nde bémol lui donne un son flamenco/métal. Apprécié de Santana et des guitaristes metal."}],tab:null},
+  {id:11,lv:"Avancé",t:"Arpèges de 7ème",dur:"35 min",steps:[{t:"7ème majeure",tx:"Ajoute la 7ème note à un accord majeur. CMaj7 = C+E+G+B. Son jazz et romantique."},{t:"Arpège de Maj7",tx:"Jouez C-E-G-B en arpège, montée et descente sur 2 octaves."},{t:"Progression II-V-I jazz",tx:"Dm7 → G7 → Cmaj7. La base de tout le vocabulaire jazz."}],tab:"-- Arpège Cmaj7 --\ne|---0---|\nB|---1---|\nG|---0---|\nD|---2---|\nA|---3---|\nE|-------|"},
+  {id:12,lv:"Avancé",t:"Composer ses propres riffs",dur:"60 min",steps:[{t:"Partir d'une gamme",tx:"Choisissez une gamme. Jouez 3-4 notes dans un ordre qui vous plaît. Répétez — c'est votre riff !"},{t:"Le rythme d'abord",tx:"Variez durées et silences. Un bon riff a une identité rythmique reconnaissable."},{t:"Enregistrez-vous",tx:"Utilisez l'enregistreur de votre téléphone. En s'écoutant de l'extérieur, on s'améliore vite."}],tab:null},
+];
+const TIPS=["15 min par jour vaut mieux qu'une heure le week-end. La régularité est la clé.","Vos doigts vont faire mal au début — normal ! Des callosités se forment en 2-3 semaines.","Jouez toujours lentement au début. Lent et précis prime sur rapide et faux.","Accordez votre guitare avant chaque session. Une guitare désaccordée fausse votre oreille.","Enregistrez-vous en jouant. On entend des choses en s'écoutant qu'on ne perçoit pas en jouant.","Apprenez des chansons que vous aimez — c'est le meilleur moteur de progression.","L'oreille est votre outil le plus important. Écoutez beaucoup de musique attentivement."];
+
+// ===== STATE =====
+const S={chords:new Set(),lessons:new Set()};
+let curPage='home', selStr=0, tunerOn=false, audioCtx=null, analyser=null, micStream=null, tunerRAF=null;
+let deferredPrompt=null;
+
+// ===== PWA INSTALL =====
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredPrompt=e;
+  document.getElementById('install-banner').classList.add('show');
+});
+document.getElementById('install-banner').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  const{outcome}=await deferredPrompt.userChoice;
+  deferredPrompt=null;
+  document.getElementById('install-banner').classList.remove('show');
+});
+window.addEventListener('appinstalled',()=>{ document.getElementById('install-banner').classList.remove('show'); });
+
+// Service Worker
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+// Offline
+window.addEventListener('offline',()=>showToast('📶 Mode hors ligne — app disponible !'));
+function showToast(msg){ const t=document.getElementById('offline-toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000); }
+
+// ===== NAV =====
+function goTo(id){
+  if(curPage===id)return;
+  document.getElementById('page-'+curPage).classList.remove('active');
+  document.getElementById('nav-'+curPage).classList.remove('active');
+  curPage=id;
+  document.getElementById('page-'+id).classList.add('active');
+  document.getElementById('nav-'+id).classList.add('active');
+  if(id==='scales')setTimeout(drawScale,30);
+}
+
+// ===== HOME =====
+function initHome(){
+  document.getElementById('daily-tip').textContent=TIPS[new Date().getDay()%TIPS.length];
+  document.getElementById('qrow').innerHTML=Object.keys(CHORDS).map(n=>`<div class="qchip" onclick="openChordQ('${n}')">${n}</div>`).join('');
+  updateStats();
+}
+function openChordQ(n){ goTo('chords'); setTimeout(()=>showChord(n),40); }
+function updateStats(){
+  const nc=S.chords.size,nl=S.lessons.size;
+  document.getElementById('st-c').textContent=nc;
+  document.getElementById('sb-c').style.width=Math.round(nc/12*100)+'%';
+  document.getElementById('st-l').textContent=nl;
+  document.getElementById('sb-l').style.width=Math.round(nl/12*100)+'%';
+  const lv=nl<2?'—':nl<5?'DÉB':nl<9?'MED':'EXP';
+  const lp=nl<2?0:nl<5?nl/4*33:nl<9?33+(nl-4)/4*33:66+(nl-8)/4*34;
+  document.getElementById('st-v').textContent=lv;
+  document.getElementById('sb-v').style.width=Math.round(lp)+'%';
+  document.getElementById('streak').textContent=`🔥 ${nl} leçon${nl!==1?'s':''}`;
+}
+
+// ===== CHORDS =====
+function initChords(){
+  document.getElementById('chord-tabs').innerHTML=Object.entries(CHORDS).map(([n,c])=>{
+    const col=c.diff==='Débutant'?'var(--green)':c.diff==='Intermédiaire'?'var(--amber)':'var(--red)';
+    const lbl=c.diff==='Débutant'?'DÉB':c.diff==='Intermédiaire'?'INT':'AVA';
+    return `<div class="ctab" onclick="showChord('${n}',this)">${n}<span class="cdiff" style="color:${col}">${lbl}</span></div>`;
+  }).join('');
+}
+function showChord(name,btn){
+  const c=CHORDS[name];
+  document.querySelectorAll('.ctab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  else document.querySelectorAll('.ctab').forEach(b=>{ if(b.textContent.trim().startsWith(name))b.classList.add('active'); });
+  const dc=c.diff==='Débutant'?'chip-g':c.diff==='Intermédiaire'?'chip-a':'chip-r';
+  document.getElementById('chord-panel').innerHTML=`
+    <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:4px;">
+      <div class="chord-big">${name}</div>
+      <span class="chip ${dc}" style="margin-bottom:8px;">${c.diff}</span>
+    </div>
+    <div class="chord-desc">${c.desc}</div>
+    <div class="chord-diag">${buildSVG(c)}</div>
+    <div class="fingers-title">Doigtés</div>
+    ${c.fingers.map(f=>`<span class="fpill">${f}</span>`).join('')}
+    <div class="chord-tip-box">💡 ${c.tip}</div>
+  `;
+  S.chords.add(name); updateStats();
+}
+function buildSVG(c){
+  const W=156,H=185,st=6,fr=5,pL=24,pT=34,sS=21,fS=27;
+  const sf=c.frets?Math.max(1,Math.min(...c.frets.filter(f=>f!==null&&f>0))):1;
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:156px;">`;
+  if(sf>1)s+=`<text x="${pL-5}" y="${pT+fS*.5+4}" font-size="10" fill="#7a6e5c" font-family="DM Mono" text-anchor="end">${sf}fr</text>`;
+  if(sf===1)s+=`<rect x="${pL}" y="${pT-4}" width="${(st-1)*sS}" height="4" fill="#d8d0c0" rx="1"/>`;
+  for(let i=0;i<=fr;i++)s+=`<line x1="${pL}" y1="${pT+i*fS}" x2="${pL+(st-1)*sS}" y2="${pT+i*fS}" stroke="${i===0?'#3a3020':'#252018'}" stroke-width="${i===0?1.5:0.8}"/>`;
+  for(let i=0;i<st;i++)s+=`<line x1="${pL+i*sS}" y1="${pT}" x2="${pL+i*sS}" y2="${pT+fr*fS}" stroke="#2a2018" stroke-width="0.8"/>`;
+  if(c.frets)c.frets.forEach((f,i)=>{
+    const sx=pL+(5-i)*sS;
+    if(f===null)s+=`<text x="${sx}" y="${pT-9}" font-size="12" fill="#e84040" text-anchor="middle" font-weight="bold">×</text>`;
+    else if(f===0)s+=`<circle cx="${sx}" cy="${pT-9}" r="4.5" fill="none" stroke="#7a6e5c" stroke-width="1.5"/>`;
+    else{const fy=pT+(f-sf)*fS+fS/2;s+=`<circle cx="${sx}" cy="${fy}" r="8" fill="#e8e0d0"/><text x="${sx}" y="${fy+3.5}" font-size="8.5" fill="#0c0a08" text-anchor="middle" font-weight="bold">${f}</text>`;}
+  });
+  if(c.frets){const fc={};c.frets.forEach((f,i)=>{if(f!==null&&f>0)fc[f]=(fc[f]||[]).concat(i);});Object.entries(fc).forEach(([f,ids])=>{if(ids.length>=4){const x1=pL+(5-ids[ids.length-1])*sS,x2=pL+(5-ids[0])*sS,fy=pT+(Number(f)-sf)*fS+fS/2;s+=`<rect x="${x1-8}" y="${fy-8}" width="${x2-x1+16}" height="16" rx="8" fill="#d8d0c0" opacity="0.9"/>"`;}});}
+  return s+'</svg>';
+}
+
+// ===== SCALES =====
+function drawScale(){
+  const root=parseInt(document.getElementById('scale-root').value);
+  const type=document.getElementById('scale-type').value;
+  const sn=SCALES[type].map(i=>(root+i)%12);
+  const cv=document.getElementById('fretboard');
+  const ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const pL=38,pR=6,pT=14,pB=16,fc=13,fw=(W-pL-pR)/fc,sc=6,sh=(H-pT-pB)/(sc-1);
+  ctx.fillStyle='#141210';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#181512';ctx.fillRect(pL,pT,W-pL-pR,H-pT-pB);
+  const sl=['E','B','G','D','A','E'];
+  ctx.fillStyle='#7a6e5c';ctx.font='10px DM Mono,monospace';ctx.textAlign='right';
+  for(let s=0;s<sc;s++)ctx.fillText(sl[s],pL-4,pT+s*sh+4);
+  for(let f=0;f<=fc;f++){ctx.beginPath();ctx.moveTo(pL+f*fw,pT);ctx.lineTo(pL+f*fw,H-pB);ctx.strokeStyle=f===0?'#f5a623':'#252018';ctx.lineWidth=f===0?2.5:0.8;ctx.stroke();}
+  ctx.fillStyle='#453828';ctx.font='8px DM Mono';ctx.textAlign='center';
+  [3,5,7,9,12].forEach(f=>{if(f<=fc)ctx.fillText(f,pL+f*fw-fw/2,H-2);});
+  for(let s=0;s<sc;s++){ctx.beginPath();ctx.lineWidth=0.7+s*0.2;ctx.strokeStyle=`rgba(80,68,46,${0.5+s*0.07})`;ctx.moveTo(pL,pT+s*sh);ctx.lineTo(W-pR,pT+s*sh);ctx.stroke();}
+  for(let s=0;s<sc;s++){const on=OPEN[5-s];for(let f=0;f<=fc;f++){const nt=(on+f)%12;if(!sn.includes(nt))continue;const x=f===0?pL-18:pL+(f-.5)*fw,y=pT+s*sh,ir=nt===root;ctx.beginPath();ctx.arc(x,y,ir?8.5:6.5,0,Math.PI*2);ctx.fillStyle=ir?'#f5a623':'#e8e0d0';ctx.fill();ctx.fillStyle='#0c0a08';ctx.font='bold 7.5px DM Mono';ctx.textAlign='center';ctx.fillText(NOTES[nt],x,y+2.8);}}
+  document.getElementById('scale-notes').innerHTML=sn.map((n,i)=>`<div class="npill${n===root?' root':''}"><div class="npill-n">${NOTE_FR[NOTES[n]]}</div><div class="npill-d">${DEGREES[i]||''}</div></div>`).join('');
+  document.getElementById('scale-info').textContent=SCALE_INFO[type];
+}
+
+// ===== LESSONS =====
+function initLessons(){
+  document.getElementById('lesson-list').innerHTML=LESSONS.map(l=>{
+    const done=S.lessons.has(l.id);
+    const dc=l.lv==='Débutant'?'chip-g':l.lv==='Intermédiaire'?'chip-a':'chip-r';
+    return `<div class="lcard" onclick="openLesson(${l.id})">
+      <div class="lcard-top"><div class="ltitle">${l.t}</div>${done?'<div class="ldone-ico">✓</div>':''}</div>
+      <span class="chip ${dc}">${l.lv}</span>
+      <div class="lexcerpt">${l.steps[0].tx.substring(0,72)}…</div>
+      <div class="lmeta"><span>⏱ ${l.dur}</span><span style="${done?'color:var(--green)':''}">${done?'✓ Complété':'→ Commencer'}</span></div>
+      <div class="lprogline" style="width:${done?100:0}%"></div>
+    </div>`;
+  }).join('');
+}
+function openLesson(id){
+  const l=LESSONS.find(x=>x.id===id);
+  document.getElementById('detail-title').textContent=l.t;
+  const done=S.lessons.has(id);
+  const dc=l.lv==='Débutant'?'chip-g':l.lv==='Intermédiaire'?'chip-a':'chip-r';
+  let html=`<span class="chip ${dc}" style="margin-bottom:10px;display:inline-block;">${l.lv}</span>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.7rem;color:var(--amber);letter-spacing:2px;margin-bottom:14px;line-height:1.1;">${l.t}</div>`;
+  l.steps.forEach((s,i)=>html+=`<div class="step-card"><div class="step-badge">ÉTAPE ${i+1}</div><div class="step-title">${s.t}</div><div class="step-text">${s.tx}</div></div>`);
+  if(l.tab)html+=`<div style="font-size:0.66rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin:12px 0 5px;font-weight:700;">Tablature</div><div class="tab-box">${l.tab}</div>`;
+  html+=`<button class="done-btn${done?' done':''}" onclick="markDone(${id})" id="dbtn-${id}">${done?'✓ Leçon complétée !':'Marquer comme complétée'}</button>`;
+  document.getElementById('detail-body').innerHTML=html;
+  document.getElementById('lesson-detail').classList.add('open');
+}
+function closeDetail(){ document.getElementById('lesson-detail').classList.remove('open'); initLessons(); updateStats(); }
+function markDone(id){ S.lessons.add(id); const b=document.getElementById('dbtn-'+id); if(b){b.textContent='✓ Leçon complétée !';b.classList.add('done');} updateStats(); }
+
+// ===== TUNER =====
+function initTuner(){
+  document.getElementById('str-grid').innerHTML=STRINGS.map((s,i)=>`<div class="str-btn${i===0?' active':''}" onclick="selStr(${i},this)"><div class="str-note">${s.n}</div><div class="str-lbl">${s.l}</div><div class="str-hz">${s.f}Hz</div></div>`).join('');
+}
+function selStr(i,el){
+  selStr=i; selStr.idx=i; selectedStrIdx=i;
+  document.querySelectorAll('.str-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  if(!tunerOn){
+    document.getElementById('t-note').textContent=STRINGS[i].n;
+    document.getElementById('t-hz').textContent=STRINGS[i].f.toFixed(1)+' Hz';
+    document.getElementById('t-status').textContent=`Cible : ${STRINGS[i].n} (${STRINGS[i].f.toFixed(1)} Hz)`;
+  }
+}
+let selectedStrIdx=0;
+async function toggleTuner(){
+  if(!tunerOn){
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      micStream=stream;
+      audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+      const src=audioCtx.createMediaStreamSource(stream);
+      analyser=audioCtx.createAnalyser(); analyser.fftSize=4096;
+      src.connect(analyser);
+      tunerOn=true;
+      document.getElementById('listen-btn').textContent='⏹ Arrêter';
+      document.getElementById('listen-btn').classList.add('on');
+      loopTuner();
+    }catch(e){
+      document.getElementById('t-status').textContent='Micro refusé — accordez visuellement.';
+    }
+  }else{
+    tunerOn=false;
+    cancelAnimationFrame(tunerRAF);
+    micStream&&micStream.getTracks().forEach(t=>t.stop());
+    if(audioCtx){audioCtx.close();audioCtx=null;}
+    document.getElementById('listen-btn').textContent='🎤 Écouter';
+    document.getElementById('listen-btn').classList.remove('on');
+    document.getElementById('t-note').textContent='—';
+    document.getElementById('t-hz').textContent='— Hz';
+    document.getElementById('t-status').textContent='Appuie sur Écouter puis joue une corde';
+    document.getElementById('t-fill').style.cssText='left:49%;width:2%;background:var(--green);';
+  }
+}
+function getFreq(){
+  if(!analyser)return 0;
+  const buf=new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  let best=-1,tau=-1;
+  for(let t=60;t<buf.length/2;t++){let s=0;for(let i=0;i<buf.length-t;i++)s+=buf[i]*buf[i+t];if(s>best){best=s;tau=t;}}
+  return(tau>0&&best>0.01)?audioCtx.sampleRate/tau:0;
+}
+function loopTuner(){
+  if(!tunerOn)return;
+  const freq=getFreq();
+  if(freq>50&&freq<1200){
+    const A4=440,semi=Math.round(12*Math.log2(freq/A4)),ni=((semi%12)+12+9)%12;
+    const target=STRINGS[selectedStrIdx],cd=1200*Math.log2(freq/target.f);
+    const cl=Math.max(-60,Math.min(60,cd)),pct=50+cl/60*50;
+    const inTune=Math.abs(cd)<5;
+    const col=inTune?'var(--green)':Math.abs(cd)<20?'var(--amber)':'var(--red)';
+    const fill=document.getElementById('t-fill');
+    fill.style.left=(pct-1)+'%';fill.style.width='2%';fill.style.background=col;
+    document.getElementById('t-note').textContent=NOTES[ni];
+    document.getElementById('t-note').style.color=col;
+    document.getElementById('t-hz').textContent=freq.toFixed(1)+' Hz';
+    document.getElementById('t-status').textContent=inTune?'✓ Accordé !':cd<0?`Trop bas (${Math.abs(cd).toFixed(0)} cts)`:`Trop haut (+${cd.toFixed(0)} cts)`;
+  }
+  tunerRAF=requestAnimationFrame(loopTuner);
+}
+
+// ===== BOOT =====
+initHome(); initChords(); initLessons(); initTuner();
+</script>
+</body>
+</html>
